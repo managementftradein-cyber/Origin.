@@ -1,4 +1,7 @@
-const { sb, tables, requireAdmin, requireJson } = require('./_supabase');
+const supa = require('./_supabase');
+const { sb, tables, requireAdmin } = supa;
+// tolerate an older _supabase.js during a partial deploy (otherwise Save would crash with "requireJson is not a function")
+const requireJson = supa.requireJson || (() => true);
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -34,8 +37,10 @@ async function alertGiving(user, action, resource) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
+  let signedInAdmin = false;
   try {
     const user = await requireAdmin(req);
+    signedInAdmin = true;
     if (req.method !== 'GET' && !requireJson(req, res)) return;
     const resource = String(req.query.resource || '');
     // own-property check: stops keys like "constructor" / "__proto__" from slipping through
@@ -84,7 +89,9 @@ module.exports = async (req, res) => {
   } catch (e) {
     console.error(e);
     const status = e.status || 500;
-    // only deliberate messages (auth etc.) reach the browser; database errors stay in the logs
-    return res.status(status).json({ error: status === 500 ? 'Server error' : e.message });
+    // Signed-in admins get the real database reason (e.g. "column ... does not exist") so they can fix it;
+    // anyone else only ever sees a generic message.
+    const detail = signedInAdmin && e && e.message ? String(e.message).slice(0, 300) : 'Server error';
+    return res.status(status).json({ error: status === 500 ? detail : e.message });
   }
 };
