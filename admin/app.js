@@ -19,7 +19,7 @@ const configs={
   ['is_published','Show on website','check',true]
  ],cols:['image_url','title','date','display_order','is_published']},
  sermons:{title:'Sermons',resource:'sermons',fields:[
-  ['title','Title','input'],['speaker','Speaker','input'],['date','Date','input'],
+  ['title','Title','input'],['speaker','Speaker','input'],['date','Date','date'],
   ['video_url','Video: upload a file, or paste a YouTube / Facebook link','media',{bucket:'sermon-video',accept:'video/mp4,video/webm,.mp4,.webm',kind:'video',note:'MP4 or WEBM. Long sermons are usually better on YouTube/Facebook: paste the link instead.'}],
   ['audio_url','Audio for the app\'s Listen mode (MP3 or M4A)','media',{bucket:'sermon-audio',accept:'audio/mpeg,audio/mp4,.mp3,.m4a',kind:'audio',durationField:'audio_seconds',note:'MP3 at 64 kbps is plenty (about 29 MB per hour).'}],
   ['audio_seconds','Audio length in seconds (filled in automatically after upload)','number'],
@@ -326,6 +326,7 @@ function openEditor(page,id,row={}){
   if(type==='image')return imageFieldHtml(n,label,v);
   if(type==='media')return mediaFieldHtml(n,label,v,def||{});
   if(type==='datetime')return `<div class="field"><label>${esc(label)}</label><input name="${n}" type="datetime-local" value="${esc(localDateTimeValue(v))}"></div>`;
+  if(type==='date')return `<div class="field"><label>${esc(label)}</label><input name="${n}" type="date" value="${esc(String(v||'').slice(0,10))}"></div>`;
   if(type==='number')return `<div class="field"><label>${esc(label)}</label><input name="${n}" type="number" step="1" value="${esc(v)}"></div>`;
   const inputType=n==='date'?'date':'text';
   return `<div class="field"><label>${esc(label)}</label><input name="${n}" type="${inputType}" value="${esc(v)}"></div>`;
@@ -341,6 +342,7 @@ function openEditor(page,id,row={}){
    const x=f.elements[n];if(!x)continue;
    if(type==='datetime'){const iso=isoFromLocalDateTime(x.value);if(iso)data[n]=iso;else if(!id){toast('Please choose a date and time','error');return}}
    else if(type==='number'){data[n]=x.value===''?null:Number(x.value)}
+   else if(type==='date'){data[n]=x.value||null}
    else if(type==='image'){data[n]=x.value.trim()||null}
    else if(type==='media'){data[n]=x.value.trim()||null}
    else data[n]=x.type==='checkbox'?x.checked:x.value;
@@ -349,7 +351,8 @@ function openEditor(page,id,row={}){
   catch(err){
    const msg=String(err.message||'');
    if(page==='events'&&/column|schema cache/i.test(msg))toast('One-time setup needed: run supabase/programs_graphics_migration.sql in Supabase (SQL Editor), then try again.','error');
-   else if(page==='sermons'&&/audio_url|audio_seconds|column|schema cache/i.test(msg))toast('Setup needed: the sermons table has no audio columns yet. In Supabase > SQL Editor run sql/audio_columns.sql, then press Save again (your uploaded file is kept).','error');
+   else if(page==='sermons'&&/type date|invalid input syntax/i.test(msg))toast('Please choose a valid date, or leave the date empty.','error');
+   else if(page==='sermons'&&/audio_url|audio_seconds|schema cache|does not exist/i.test(msg))toast('Setup needed: the sermons table has no audio columns yet. In Supabase > SQL Editor run sql/audio_columns.sql, then press Save again (your uploaded file is kept).','error');
    else toast(msg,'error');
   }
  };
